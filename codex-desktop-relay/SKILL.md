@@ -1,17 +1,18 @@
 ---
 name: codex-desktop-relay
-description: 在 Mac 上直接给 Codex 桌面端（独立的 Codex.app 或 ChatGPT.app 里的 Codex）发消息、等它跑完、取回最后的回复，不用用户手动转交。凡是任务需要 Codex 桌面端才有的能力（浏览器扩展、computer-use、已登录的网页），而 codex exec / Codex CLI 连不上或做不了；或者用户说"发给 Codex""让 Codex 去做""转交给 Codex 桌面端""不想当中间人传话"时，都应使用本技能。只在 Mac 上可用。
+description: 在 Mac 或 Windows 上直接给 Codex 桌面端（Mac 的 Codex.app / ChatGPT.app，Windows 的 Codex 应用）发消息、等它跑完、取回最后的回复，不用用户手动转交。凡是任务需要 Codex 桌面端才有的能力（浏览器扩展、computer-use、已登录的网页），而 codex exec / Codex CLI 连不上或做不了；或者用户说"发给 Codex""让 Codex 去做""转交给 Codex 桌面端""不想当中间人传话"时，都应使用本技能。
 ---
 
 # 直接给 Codex 桌面端发消息
 
-本技能目录记作 `<skill>`，入口脚本是 `<skill>/scripts/codex_send.sh`。
+本技能目录记作 `<skill>`。入口脚本：Mac 用 `<skill>/scripts/codex_send.sh`，Windows 用 `<skill>\scripts\codex_send.ps1`，命令和输出相同。
 
 ## 原理
 
 - 桌面端支持 `codex://threads/new?prompt=…` 和 `codex://threads/<会话ID>?prompt=…` 深链接，只会把文字**预填**进输入框，不会自动发送。
 - 脚本先用深链接预填，再用 osascript 把 Codex 窗口切到前台、模拟按一次回车把消息发出去。
 - 桌面端和 CLI 共用 `~/.codex`：会话列表在 `state_*.sqlite` 的 `threads` 表，每个会话的完整记录在 `rollout_path` 指向的 jsonl 文件里。脚本靠它确认消息发出去了，并判断这一轮有没有跑完（最后一个 `task_complete` / `turn_aborted`）。
+- Windows 版只用 PowerShell 5.1 自带的东西：深链接用 `Start-Process`，切前台和按回车调 user32（前台锁挡住时依次试 AttachThreadInput、模拟输入、最小化再还原），确认前台进程是 Codex（`ChatGPT.exe`）才按回车；会话按文件名 `rollout-*-<ID>.jsonl` 在 `sessions`、`archived_sessions` 下找，不读 sqlite。
 - `codex queue` 走不通：它能把消息写进 `queue_*.sqlite`，但桌面端只听自己那个 app-server 的通知，收不到别的进程写的队列。
 
 ## 用法
@@ -23,6 +24,8 @@ $S send -t $T "追问"             # 在已有会话里接着发
 $S wait $T [超时秒]              # 等这一轮结束，打印 Codex 最后一条回复；超时退出码 2
 $S last                          # 最近更新的会话 ID 和标题
 ```
+
+Windows 把 `$S` 换成 `powershell -NoProfile -ExecutionPolicy Bypass -File <skill>\scripts\codex_send.ps1`，子命令和参数一样。设 `CODEX_SEND_DEBUG=1` 会在 stderr 打印用了哪种办法切前台。
 
 - `wait` 可能要等几十分钟，用 Bash 的 `run_in_background` 跑，完成后会收到通知；不要前台死等或反复轮询。
 - 桌面端按它当前的权限设置执行消息（可能是完全访问），只发用户要你做的事。
@@ -44,12 +47,15 @@ $S last                          # 最近更新的会话 ID 和标题
 | `模拟回车失败` / osascript 报 not allowed | 系统设置 → 隐私与安全性 → 辅助功能，给运行脚本的程序（VS Code、终端等）打开权限 |
 | `30 秒内没看到消息发出` | 消息多半停在输入框里没发出去：截屏（`screencapture -x 文件.png`）看一眼；可能是窗口没切到前台、或弹了别的对话框 |
 | App 名不对 | 设环境变量 `CODEX_APP=Codex` 或 `CODEX_APP=ChatGPT` |
+| Windows：`没能把 Codex 窗口切到前台` | 前台锁没绕过去，脚本没按回车，消息还预填在输入框里：让用户点一下 Codex 窗口按回车，或重跑 `send` |
+| Windows：`30 秒内没看到消息发出` | 截 Codex 窗口看输入框（窗口在后面也能截）：用 `PrintWindow`（user32，flag 2）把主窗口画到位图上存 PNG，进程先调 `SetProcessDPIAware`，否则高 DPI 下截不全 |
+| Windows：`找不到 ChatGPT 的主窗口` | 桌面端没开或进程名不同：打开 Codex，或设 `CODEX_APP=<进程名>` |
 | `wait` 一直不结束 | 桌面端那一轮可能卡在等确认/报错：截屏看看，必要时 `send -t` 追一句 |
 
 ## 测试
 
 ```bash
-T=$($S send "连通性测试：只回复 pong") && $S wait $T 120    # 应打印 pong
+T=$($S send "连通性测试：只回复 pong") && $S wait $T 120    # 应打印 pong（Windows 同理）
 ```
 
 测试会在桌面端侧栏留下一个会话，可让用户手动归档。
