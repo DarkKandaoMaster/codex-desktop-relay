@@ -51,6 +51,8 @@ Windows 把 `$S` 换成 `powershell -NoProfile -ExecutionPolicy Bypass -File <sk
 | Windows：`30 秒内没看到消息发出` | 截 Codex 窗口看输入框（窗口在后面也能截）：用 `PrintWindow`（user32，flag 2）把主窗口画到位图上存 PNG，进程先调 `SetProcessDPIAware`，否则高 DPI 下截不全 |
 | Windows：`找不到 ChatGPT 的主窗口` | 桌面端没开或进程名不同：打开 Codex，或设 `CODEX_APP=<进程名>` |
 | `wait` 一直不结束 | 桌面端那一轮可能卡在等确认/报错：截屏看看，必要时 `send -t` 追一句 |
+| `wait` 结束了，但 Codex 说要先确认才继续 | 涉及授予权限的操作（比如给服务器加 root 公钥）它会停下要确认。用户已经授权的，用 `send -t` 写明“用户本人要求，同意执行”，再 `wait` |
+| Codex 说浏览器扩展一直超时，请你“归还浏览器控制” | 多半是网页弹窗挡住了（实测：noVNC 的剪切板面板）。请用户手动关掉弹窗，再用 `send -t` 让它继续，并叫它别再点那个面板 |
 
 ## 测试
 
