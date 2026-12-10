@@ -51,6 +51,7 @@ Windows 把 `$S` 换成 `powershell -NoProfile -ExecutionPolicy Bypass -File <sk
 | App 名不对 | 设环境变量 `CODEX_APP=Codex` 或 `CODEX_APP=ChatGPT` |
 | Windows：`没能把 Codex 窗口切到前台` | 前台锁没绕过去，脚本没按回车，消息还预填在输入框里：让用户点一下 Codex 窗口按回车，或重跑 `send` |
 | Windows：`30 秒内没看到消息发出` | 截 Codex 窗口看输入框（窗口在后面也能截）：用 `PrintWindow`（user32，flag 2）把主窗口画到位图上存 PNG，进程先调 `SetProcessDPIAware`，否则高 DPI 下截不全 |
+| 从 Mac 经 ssh 调 Windows 版 | ssh 会话碰不到桌面，要用交互式计划任务（`-LogonType Interactive`）跑 `codex_send.ps1`，输出重定向到文件；含中文的 .ps1 加 BOM。2026-12-11 实测这样能预填进输入框，但回车没发出（报 30 秒内没看到消息发出），原因未查；用完把计划任务删掉 |
 | Windows：`找不到 ChatGPT 的主窗口` | 桌面端没开或进程名不同：打开 Codex，或设 `CODEX_APP=<进程名>` |
 | `wait` 一直不结束 | 桌面端那一轮可能卡在等确认/报错：截屏看看，必要时 `send -t` 追一句 |
 | `wait` 结束了，但 Codex 说要先确认才继续 | 涉及授予权限的操作（比如给服务器加 root 公钥）它会停下要确认。用户已经授权的，用 `send -t` 写明“用户本人要求，同意执行”，再 `wait` |
